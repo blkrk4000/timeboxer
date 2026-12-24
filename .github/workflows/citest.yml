@@ -2,7 +2,8 @@ name: citest
 on: {push: {branches: [test-0.1.9]}}
 jobs:
   t:
-    runs-on: macos-15
+    strategy: {fail-fast: false, matrix: {os: [macos-15, macos-15-intel, macos-14, macos-26]}}
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - name: Logiktest
