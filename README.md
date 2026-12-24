@@ -18,12 +18,14 @@ Eine Sequenz ist eine Liste aus `<Minuten><Typ>`:
 | P | Pause |
 | N | Nachbearbeitung |
 
-Beispiele: `15A 5P 15A 5N`, `18A 5P 15A 5N`, `40A 3N`. Trenner sind Leerzeichen, Komma, `+` oder `-`.
+Beispiele: `15A 5P 15A 5N`, `18A 5P 15A 5N`, `40A 3N`. Trenner sind Leerzeichen, Komma, `+` oder `-`; sie dürfen auch fehlen (`18A5P15A5N`).
 
 Jeder Abschnitt dauert 1 bis 240 Minuten, die Anzahl der Abschnitte ist nicht begrenzt.
 
 Am Anfang jedes Abschnitts gibt es einen Ton und eine Benachrichtigung, am Ende der ganzen Sequenz einen Schlusston.
 Die Restzeit steht in der Menüleiste (`A 12:34`). Die Töne sind je Ereignis wählbar (eingebaute Gongs und Klangschale oder macOS-Systemtöne).
+
+Endet ein Abschnitt, während der Mac schläft, wartet der nächste nach dem Aufwachen pausiert auf „Fortsetzen“.
 
 ## Installation
 

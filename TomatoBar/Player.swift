@@ -51,6 +51,7 @@ enum TBSlot: String, CaseIterable {
 
 class TBPlayer: ObservableObject {
     private var builtIn: [String: AVAudioPlayer] = [:]
+    private var systemSound: NSSound?
 
     @AppStorage("soundWork") var soundWork = TBSlot.work.defaultSound
     @AppStorage("soundRest") var soundRest = TBSlot.rest.defaultSound
@@ -109,24 +110,28 @@ class TBPlayer: ObservableObject {
     }
 
     func play(_ slot: TBSlot) {
+        stop()
         let name = choice(for: slot)
         if let player = builtIn[name] {
-            restart(player)
+            player.play()
         } else if let sound = NSSound(named: NSSound.Name(name)) {
-            sound.stop()
             sound.volume = Float(volume)
             sound.play()
+            systemSound = sound
         } else if let player = builtIn[slot.defaultSound] {
             /* Systemton nicht gefunden: Standardton, damit nie Stille herrscht */
-            restart(player)
+            player.play()
         }
     }
 
-    private func restart(_ player: AVAudioPlayer) {
-        for other in builtIn.values where other.isPlaying && other !== player {
-            other.stop()
+    func stop() {
+        for player in builtIn.values where player.isPlaying {
+            player.stop()
         }
-        player.currentTime = 0
-        player.play()
+        for player in builtIn.values {
+            player.currentTime = 0
+        }
+        systemSound?.stop()
+        systemSound = nil
     }
 }

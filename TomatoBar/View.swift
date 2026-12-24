@@ -80,11 +80,6 @@ struct TBPopoverView: View {
                 Text(timer.timer != nil ?
                      (buttonHovered ? "Stopp" : timer.timeLeftString) :
                         "Start")
-                    /*
-                      When appearance is set to "Dark" and accent color is set to "Graphite"
-                      "defaultAction" button label's color is set to the same color as the
-                      button, making the button look blank. #24
-                     */
                     .foregroundColor(Color.white)
                     .font(.system(.body).monospacedDigit())
                     .frame(maxWidth: .infinity)
@@ -92,8 +87,10 @@ struct TBPopoverView: View {
             .onHover { over in
                 buttonHovered = over
             }
+            .buttonStyle(.borderedProminent)
             .controlSize(.large)
-            .keyboardShortcut(.defaultAction)
+            /* Enter startet nur; eine laufende Sequenz soll es nicht versehentlich beenden */
+            .keyboardShortcut(timer.timer == nil ? .defaultAction : nil)
             .disabled(timer.timer == nil && segments == nil)
 
             HStack {
@@ -170,10 +167,8 @@ struct TBPopoverView: View {
                 } label: {
                     Text("Über Timeboxer")
                     Spacer()
-                    Text("⌘ A").foregroundColor(Color.gray)
                 }
                 .buttonStyle(.plain)
-                .keyboardShortcut("a")
                 Button {
                     NSApplication.shared.terminate(self)
                 } label: {
