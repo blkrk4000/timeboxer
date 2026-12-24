@@ -1,0 +1,20 @@
+name: citest
+on: {push: {branches: [test-0.1.9]}}
+jobs:
+  t:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Logiktest
+        run: |
+          sed -e '/^import KeyboardShortcuts/d' -e 's/private \(var\|func\|let\)/\1/' -e 's/private var/var/;s/private func/func/;s/private let/let/' TomatoBar/Timer.swift > citest/Timer.swift
+          swiftc citest/*.swift -o /tmp/t && /tmp/t
+      - name: Build
+        run: |
+          xcodebuild build -quiet -project TomatoBar.xcodeproj -scheme TomatoBar -configuration Release -derivedDataPath build CODE_SIGN_IDENTITY="-" CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="" ONLY_ACTIVE_ARCH=NO
+          A=build/Build/Products/Release/Timeboxer.app
+          plutil -p $A/Contents/Info.plist
+          ls $A/Contents/Resources
+          codesign --verify --deep --strict $A && echo SIGN-OK
+          # startet die App? (Absturz beim Start wäre hier sichtbar)
+          $A/Contents/MacOS/Timeboxer -AppleLanguages '(de)' & PID=$!; sleep 8; kill -0 $PID && echo RUNS-OK; kill $PID

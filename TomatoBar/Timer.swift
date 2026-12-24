@@ -38,24 +38,35 @@ struct TBSegment {
 }
 
 enum TBSequence {
-    /// "18A 5P 15A 5N" -> vier Abschnitte. Trenner: Leerzeichen, Komma, Plus, Minus.
+    /// "18A 5P 15A 5N" -> vier Abschnitte. Trenner (Leerzeichen, Komma, Plus, Minus)
+    /// sind zwischen Abschnitten optional: "18A5P" und "18 A 5 P" gelten auch.
     static func parse(_ text: String) -> [TBSegment]? {
-        let separators = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: ",+-"))
-        let tokens = text.components(separatedBy: separators).filter { !$0.isEmpty }
-        if tokens.isEmpty {
-            return nil
-        }
         var result = [TBSegment]()
-        for token in tokens {
-            guard let letter = token.uppercased().last,
-                  let kind = TBKind(rawValue: letter),
-                  let minutes = Int(String(token.dropLast())),
-                  minutes > 0, minutes <= 240 else {
+        var digits = ""
+        var gapAfterDigits = false
+        for character in text.uppercased() {
+            if ("0"..."9").contains(character) {
+                /* "15 5P": der ersten Zahl fehlt der Typ */
+                if gapAfterDigits {
+                    return nil
+                }
+                digits.append(character)
+            } else if let kind = TBKind(rawValue: character) {
+                guard let minutes = Int(digits), (1...240).contains(minutes) else {
+                    return nil
+                }
+                result.append(TBSegment(kind: kind, minutes: minutes))
+                digits = ""
+                gapAfterDigits = false
+            } else if character.isWhitespace {
+                gapAfterDigits = !digits.isEmpty
+            } else if ",+-".contains(character), digits.isEmpty {
+                continue
+            } else {
                 return nil
             }
-            result.append(TBSegment(kind: kind, minutes: minutes))
         }
-        return result
+        return digits.isEmpty && !result.isEmpty ? result : nil
     }
 }
 
@@ -76,7 +87,8 @@ class TBTimer: ObservableObject {
     private var remainingWhenPaused: TimeInterval = 0
     private var currentIcon = NSImage.Name.idle
 
-    /// Wird die Maschine im Ruhezustand nach Ablauf zu spät wach, bricht der Timer ab.
+    /// Endet ein Abschnitt im Ruhezustand und der Mac wacht später als das auf,
+    /// wartet der nächste Abschnitt pausiert, statt unbemerkt loszulaufen.
     private let overrunTimeLimit = -60.0
 
     init() {
@@ -136,6 +148,7 @@ class TBTimer: ObservableObject {
 
     func stop() {
         stopTicker()
+        player.stop()
         resetUI()
     }
 
@@ -163,15 +176,19 @@ class TBTimer: ObservableObject {
 
     // MARK: Ablauf
 
-    private func beginSegment() {
+    /// - Parameter start: geplanter Beginn, damit sich Verzögerungen des Tickers nicht aufsummieren
+    private func beginSegment(from start: Date = Date(), paused: Bool = false) {
         let segment = segments[index]
-        finishTime = Date().addingTimeInterval(TimeInterval(segment.minutes * 60))
+        let duration = TimeInterval(segment.minutes * 60)
+        finishTime = start.addingTimeInterval(duration)
+        remainingWhenPaused = duration
         currentIcon = segment.kind.icon
-        isPaused = false
+        isPaused = paused
         player.play(segment.kind.slot)
         notificationCenter.send(
-            title: segment.kind.title,
+            title: paused ? "\(segment.kind.title) wartet" : segment.kind.title,
             body: "\(segment.minutes) min (\(index + 1)/\(segments.count))"
+                + (paused ? " – weiter mit „Fortsetzen“" : "")
         )
         if timer == nil {
             startTicker()
@@ -179,10 +196,10 @@ class TBTimer: ObservableObject {
         updateTimeLeft()
     }
 
-    private func advance() {
+    private func advance(from start: Date = Date(), paused: Bool = false) {
         index += 1
         if index < segments.count {
-            beginSegment()
+            beginSegment(from: start, paused: paused)
         } else {
             finish()
         }
@@ -229,9 +246,9 @@ class TBTimer: ObservableObject {
         let timeLeft = finishTime.timeIntervalSinceNow
         if timeLeft <= 0 {
             if timeLeft < overrunTimeLimit {
-                stop()
+                advance(paused: true)
             } else {
-                advance()
+                advance(from: finishTime)
             }
             return
         }
